@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.3] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.raster_index-v0.6.2...macrostrat.raster_index-v0.6.3)
+
+- Require `macrostrat.database` 4.8.0 or newer.
+
 ## [0.6.2] - 2026-11-25 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.raster_index-v0.6.1...macrostrat.raster_index-v0.6.2)
 
 - `set-colormap --from` also takes a `.qml`, `.aux.xml` or `.json` label file, so tiles use the legend's colors.

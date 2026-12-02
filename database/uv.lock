@@ -143,7 +143,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.7.0"
+version = "4.8.0"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [

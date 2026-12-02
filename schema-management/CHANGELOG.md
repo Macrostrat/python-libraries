@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.schema_management-v2.0.1...macrostrat.schema_management-v2.1.0)
+
+- Add `AppOwnerMigration`, a base for a migration re-owning to an application's role what another role built.
+- Plans ignore grants on extensions' tables.
+- Retry a GRANT or REVOKE that the applying role could run but not apply as the connector, instead of letting it silently change nothing.
+- Require `macrostrat.database` 4.8.0 or newer.
+
 ## [2.0.1] - 2026-11-22 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.schema_management-v2.0.0...macrostrat.schema_management-v2.0.1)
 
 - Inspect databases for a plan through their own engines, so `connect_args` apply and URL `options` containing spaces connect.

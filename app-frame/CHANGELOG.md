@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.3.0] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.app_frame-v3.2.1...macrostrat.app_frame-v3.3.0)
+
+- Add `Settings.database_url` and `Settings.describe_database`, which accept a URL or a table of connection fields.
+- Add `Environments(default_env=…)` and `Environments.settings_for` to read another environment's settings.
+- `reauthorize` refetches secrets nested in a table setting.
+
 ## [3.2.1] - 2026-11-22 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.app_frame-v3.2.0...macrostrat.app_frame-v3.2.1)
 
 - Restore `--help` on control commands, which hiding the completion options had dropped.

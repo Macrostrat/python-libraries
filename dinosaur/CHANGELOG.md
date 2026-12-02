@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.1] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.dinosaur-v4.3.0...macrostrat.dinosaur-v4.3.1)
+
+- Require `macrostrat.database` 4.8.0 or newer.
+
 ## [4.3.0] - 2026-11-16 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.dinosaur-v4.2.2...macrostrat.dinosaur-v4.3.0)
 
 - `MigrationManager` and `create_migration` (and what calls them) are deprecated in favor of `macrostrat.schema_management`.

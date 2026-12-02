@@ -345,7 +345,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.7.0"
+version = "4.8.0"
 source = { editable = "../database" }
 dependencies = [
     { name = "aiofiles" },
@@ -369,17 +369,19 @@ requires-dist = [
     { name = "psycopg", specifier = ">=3.2.1,<4" },
     { name = "psycopg2", specifier = ">=2.9.11,<3" },
     { name = "rich", specifier = ">=13.7.1,<16" },
-    { name = "sqlalchemy", specifier = ">=2.0.18,<3" },
+    { name = "sqlalchemy", specifier = ">=2.0.18,<2.1" },
     { name = "sqlalchemy-utils", specifier = ">=0.41.1,<0.43" },
     { name = "sqlparse", specifier = ">=0.5.1,<0.6" },
+    { name = "typer", marker = "extra == 'cli'", specifier = ">=0.12.5,<0.27" },
 ]
+provides-extras = ["cli"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "macrostrat-utils", editable = "../utils" }]
 
 [[package]]
 name = "macrostrat-raster-index"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "../raster-index" }
 dependencies = [
     { name = "macrostrat-database" },
@@ -422,7 +424,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-raster-layers"
-version = "0.4.5"
+version = "0.4.6"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [

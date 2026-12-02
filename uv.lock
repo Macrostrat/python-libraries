@@ -665,7 +665,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-app-frame"
-version = "3.2.1"
+version = "3.3.0"
 source = { editable = "app-frame" }
 dependencies = [
     { name = "macrostrat-utils" },
@@ -689,7 +689,7 @@ requires-dist = [
 
 [[package]]
 name = "macrostrat-auth-system"
-version = "1.2.0"
+version = "1.2.1"
 source = { editable = "auth-system" }
 dependencies = [
     { name = "bcrypt" },
@@ -726,7 +726,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.7.0"
+version = "4.8.0"
 source = { editable = "database" }
 dependencies = [
     { name = "aiofiles" },
@@ -762,7 +762,7 @@ dev = [{ name = "macrostrat-utils", editable = "utils" }]
 
 [[package]]
 name = "macrostrat-dinosaur"
-version = "4.3.0"
+version = "4.3.1"
 source = { editable = "dinosaur" }
 dependencies = [
     { name = "docker" },
@@ -886,7 +886,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-raster-index"
-version = "0.6.2"
+version = "0.6.3"
 source = { editable = "raster-index" }
 dependencies = [
     { name = "macrostrat-database" },
@@ -929,7 +929,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-raster-layers"
-version = "0.4.5"
+version = "0.4.6"
 source = { editable = "raster-layers" }
 dependencies = [
     { name = "attrs" },
@@ -966,7 +966,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-schema-management"
-version = "2.0.1"
+version = "2.1.0"
 source = { editable = "schema-management" }
 dependencies = [
     { name = "click" },
@@ -1008,7 +1008,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-task-runner"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "task-runner" }
 dependencies = [
     { name = "macrostrat-database" },
