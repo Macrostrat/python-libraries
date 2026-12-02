@@ -64,23 +64,34 @@ def _create_database_if_not_exists(
 def _create_command(
     engine: Engine,
     *command,
-    args=None | list[str],
-    prefix=None | list[str],
+    args: list[str] | None = None,
+    prefix: list[str] | None = None,
     container="postgres:16",
-):
+    dbname_flag: str | None = None,
+) -> tuple[list[str], dict[str, str]]:
+    """The command and the variables to run it with.
+
+    In a local container the connection goes in ``PG*`` variables, out of argv.
+    A custom *prefix* (a pod, a remote shell) can't carry them, so it gets a URL.
+    """
+    from .tools import docker_run_args, libpq_environment
+
     if args is None:
         args = []
 
-    command_prefix = prefix or _docker_local_run_args(container)
+    if prefix is None:
+        env = libpq_environment(engine.url)
+        target = [dbname_flag, engine.url.database] if dbname_flag else []
+        _cmd = [*docker_run_args(container, env=env), *command, *target, *args]
+        log.info(" ".join(_cmd))
+        return _cmd, env
 
     # Strip the SQLAlchemy dialect suffix (e.g. +psycopg) — pg_dump/pg_restore
     # only understand plain postgresql:// URLs.  Also expand any *** password
     # masking so the subprocess receives the real credentials.
     pg_url = raw_database_url(engine.url.set(drivername="postgresql"))
-
-    _cmd = [*command_prefix, *command, pg_url, *args]
-    log.info(" ".join(_cmd))
-    return _cmd
+    target = [dbname_flag, pg_url] if dbname_flag else [pg_url]
+    return [*prefix, *command, *target, *args], {}
 
 
 def raw_database_url(url: URL):

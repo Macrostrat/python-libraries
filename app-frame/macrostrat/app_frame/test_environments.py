@@ -307,6 +307,96 @@ def test_reauthorize_refetches_named_credentials(make, stub, monkeypatch):
     assert "not a secret reference" in err.value.message
 
 
+TABLE_CONFIG = """
+[local]
+env_class = "local"
+
+[local.database]
+host = "localhost"
+port = 5433
+user = "admin user"
+password = "p@ss/word"
+
+[production]
+env_class = "production"
+confirm = "reauthorize"
+
+[production.database]
+host = "db.example.org"
+user = "admin"
+dbname = "field_prod"
+password = "stub://prod-password"
+"""
+
+
+def test_database_table_becomes_a_url(make, stub, tmp_path, monkeypatch):
+    (tmp_path / "field.toml").write_text(TABLE_CONFIG)
+    monkeypatch.setenv("FIELD_ENV", "local")
+    settings = make().settings
+    url = settings.database_url(default_database="field")
+    assert url == "postgresql://admin%20user:p%40ss%2Fword@localhost:5433/field"
+    shown = settings.describe_database(default_database="field")
+    assert shown == "admin user@localhost:5433/field, password «redacted»"
+
+    production = make().settings_for("production")
+    assert production.describe_database() == (
+        "admin@db.example.org:5432/field_prod, password stub://prod-password (not fetched)"
+    )
+    assert stub == []
+    assert production.database_url().endswith("@db.example.org:5432/field_prod")
+    assert [body for body, _ in stub] == ["prod-password"]
+
+
+def test_a_url_setting_is_returned_and_described(make, stub):
+    settings = make().settings
+    assert settings.describe_database() == "stub://prod-db (not fetched)"
+    assert settings.database_url() == "value-of-prod-db"
+
+
+def test_reauthorize_refetches_a_tables_password(make, stub, tmp_path, monkeypatch):
+    (tmp_path / "field.toml").write_text(TABLE_CONFIG)
+    monkeypatch.setattr(access, "is_interactive", lambda: True)
+    monkeypatch.setattr(access, "prompt", lambda message: "production")
+    envs = make(credentials=["database"])
+    envs.settings.database_url()
+    envs.require_access(AccessScope.Schema)
+    assert [body for body, _ in stub] == ["prod-password", "prod-password"]
+
+    # A table with no reference has nothing to refetch.
+    monkeypatch.setenv("FIELD_ENV", "local")
+    monkeypatch.setattr(access, "prompt", lambda message: "local")
+    local = make(credentials=["database"])
+    local.policy = local.policy_for("production")
+    with pytest.raises(AccessRefused):
+        local.require_access(AccessScope.Schema)
+
+
+def test_default_environment(make, monkeypatch):
+    import os
+
+    envs = make(default_env="local")
+    assert envs.env == "local"
+    assert os.environ["FIELD_ENV"] == "local"
+
+    monkeypatch.setenv("FIELD_ENV", "development")
+    assert make(default_env="local").env == "development"
+
+    monkeypatch.delenv("FIELD_ENV")
+    assert make(default_env="nowhere").env is None
+
+
+def test_settings_for_another_environment(make, monkeypatch):
+    monkeypatch.setenv("FIELD_ENV", "local")
+    monkeypatch.setenv("FIELD_DATABASE", "postgresql://override/field")
+    envs = make()
+    assert envs.settings.get("database") == "postgresql://override/field"
+    # Variables describe the active environment, so they don't leak into another.
+    other = envs.settings_for("development")
+    assert other.get("database") == "postgresql://dev.example.org/field"
+    with pytest.raises(UnknownEnvironment):
+        envs.settings_for("nowhere")
+
+
 def test_env_flag_is_taken_from_argv():
     args = ["field", "--env", "staging", "schema", "plan"]
     assert extract_env_from_argv(args) == "staging"

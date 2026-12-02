@@ -1,4 +1,5 @@
 import asyncio
+from os import environ
 from pathlib import Path
 from typing import Optional
 
@@ -33,22 +34,21 @@ async def pg_restore(
     # or another location, if more appropriate. Running on the remote
     # host, if possible, is probably the fastest option. There should be
     # multiple options ideally.
-    _cmd = _create_command(
+    _cmd, env = _create_command(
         engine,
         "pg_restore",
-        "-d",
         args=args,
         prefix=command_prefix,
         container=postgres_container,
+        dbname_flag="-d",
     )
-
-    log.debug(" ".join(_cmd))
 
     return await asyncio.create_subprocess_exec(
         *_cmd,
         stdin=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         limit=1024 * 1024 * 1,  # 1 MB windows
+        env={**environ, **env},
     )
 
 

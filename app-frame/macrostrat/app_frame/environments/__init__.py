@@ -77,6 +77,7 @@ class Environments:
         credentials: Iterable[str] = (),
         reauthorize: Optional[Callable[[AccessScope], None]] = None,
         read_argv: bool = True,
+        default_env: Optional[str] = None,
     ):
         self.app_name = app_name
         self.command_name = command_name or app_name
@@ -104,6 +105,10 @@ class Environments:
                 # --env is per invocation, so a shell session's expiry is moot.
                 environ.pop(self.expires_var, None)
         self.reload()
+        # Set in the process environment too, so subprocesses and reloads see it.
+        if self.env is None and default_env in self.available():
+            environ[self.env_var] = default_env
+            self.reload()
 
     @classmethod
     def for_command_line(cls, *args, **kwargs) -> "Environments":
@@ -156,6 +161,18 @@ class Environments:
     def available(self) -> list[str]:
         return environments_in(self.config_file)
 
+    def settings_for(self, env: str) -> Settings:
+        """*env*'s settings, without selecting it.
+
+        Variables are left out: they describe the active environment, not this one.
+        """
+        if env not in self.available():
+            raise UnknownEnvironment(
+                f"Environment {env} is not defined in {self.config_file}",
+                details="Available: " + (", ".join(self.available()) or "none"),
+            )
+        return load_settings(self.config_file, env, defaults=self._defaults)
+
     def policy_for(self, env: str) -> EnvironmentPolicy:
         """The policy *env* declares, without selecting it."""
         table = merged_environment(read_config(self.config_file), env)
@@ -188,22 +205,26 @@ class Environments:
     def _refetch_credentials(self, scope: AccessScope) -> None:
         """Fetch each credential again, so the secret manager asks a person.
 
-        A literal in the config file cannot be re-authorized, so it fails closed.
+        A table (``database = { host = …, password = "op://…" }``) is refetched
+        through the references it holds. A literal in the config file cannot be
+        re-authorized, so it fails closed.
         """
         env = self.env or "<no environment>"
         for key in self._credentials:
-            value = self.settings.get(key)
-            if not isinstance(value, Secret):
+            secrets = _secrets_in(self.settings.get(key))
+            if not secrets:
                 raise AccessRefused(
                     f"Cannot reauthorize in {env}: `{key}` is not a secret reference",
                     details=(
                         "The reauthorize level fetches the credential again so the "
                         "secret manager can require approval. Make it a reference "
-                        f'({key} = "op://…") or lower the level for this environment.'
+                        f'({key} = "op://…"), or give a table a referenced password, '
+                        "or lower the level for this environment."
                     ),
                 )
-            value.forget()
-            value.get()
+            for secret in secrets:
+                secret.forget()
+                secret.get()
 
     # -- selection --------------------------------------------------------
 
@@ -241,3 +262,11 @@ class Environments:
         from .cli import create_env_cli
 
         return create_env_cli(self)
+
+
+def _secrets_in(value) -> list[Secret]:
+    if isinstance(value, Secret):
+        return [value]
+    if isinstance(value, Settings):
+        return [s for key in value for s in _secrets_in(value.get(key))]
+    return []

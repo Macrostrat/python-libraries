@@ -25,6 +25,7 @@ SCHEMA_FILTERED_QUERIES = (
 
 
 # schemainspect finds the owner in `pg_tables`, which lacks views, so view grants vanished.
+# An extension's tables are its own; grants on them are left to whoever made them.
 PRIVILEGES_QUERY = f"""
 select
   g.table_schema as schema,
@@ -36,6 +37,9 @@ from information_schema.role_table_grants g
 join pg_catalog.pg_namespace n on n.nspname = g.table_schema
 join pg_catalog.pg_class c on c.relnamespace = n.oid and c.relname = g.table_name
 where g.grantee <> pg_catalog.pg_get_userbyid(c.relowner)
+  and not exists (
+    select 1 from pg_catalog.pg_depend e
+    where e.classid = 'pg_catalog.pg_class'::regclass and e.objid = c.oid and e.deptype = 'e')
   and g.table_schema not in ('pg_internal', 'pg_catalog', {SYSTEM_SCHEMAS})
   and g.table_schema not like 'pg_temp_%' and g.table_schema not like 'pg_toast_temp_%'
 order by schema, name, user

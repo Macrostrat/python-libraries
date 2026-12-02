@@ -19,6 +19,7 @@ from copy import deepcopy
 from os import environ
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
+from urllib.parse import quote
 
 try:
     import tomllib
@@ -27,7 +28,15 @@ except ImportError:  # Python 3.10
 
 from click import get_app_dir
 
-from ..secrets import as_secret, is_secret_ref, redact_mapping, reveal
+from ..secrets import (
+    REDACTED,
+    Secret,
+    as_secret,
+    is_secret_ref,
+    redact_mapping,
+    redact_url_passwords,
+    reveal,
+)
 from .policy import DEFAULT_ENV
 
 ENV_NESTING = "__"
@@ -197,6 +206,48 @@ class Settings(dict):
     def redacted(self) -> dict:
         """The table for printing: references kept, credential-ish values masked."""
         return _redact(self)
+
+    def database_url(
+        self, key="database", *, default_database: Optional[str] = None
+    ) -> Optional[str]:
+        """The PostgreSQL URL *key* describes, fetching any secret in it now.
+
+        The setting is a URL, or a table of ``host``, ``port``, ``user``,
+        ``dbname`` and ``password``: the form to use when a stored URL names a
+        host this machine can't reach, so only the password needs to be a secret.
+        """
+        value = self.get(key)
+        if value is None:
+            return None
+        if not isinstance(value, Mapping):
+            return reveal(value)
+        user = quote(value.get("user") or "", safe="")
+        password = value.secret("password")
+        if password is not None:
+            user = f"{user}:{quote(password, safe='')}"
+        host = f"{value.get('host') or 'localhost'}:{value.get('port') or 5432}"
+        dbname = value.get("dbname") or default_database or ""
+        return f"postgresql://{user}@{host}/{dbname}"
+
+    def describe_database(
+        self, key="database", *, default_database: Optional[str] = None
+    ) -> str:
+        """*key* for display: references shown unfetched, passwords masked."""
+        value = self.get(key)
+        if value is None:
+            return "not set"
+        if isinstance(value, Secret):
+            return f"{value.ref} (not fetched)"
+        if not isinstance(value, Mapping):
+            return redact_url_passwords(value)
+        password = value.get("password")
+        if isinstance(password, Secret):
+            password = f"{password.ref} (not fetched)"
+        elif password is not None:
+            password = REDACTED
+        address = f"{value.get('host')}:{value.get('port') or 5432}"
+        dbname = value.get("dbname") or default_database
+        return f"{value.get('user')}@{address}/{dbname}, password {password}"
 
     def path(self, key, default=None) -> Optional[Path]:
         """A path setting, resolved against the config file's directory."""

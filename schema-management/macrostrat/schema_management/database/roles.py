@@ -4,7 +4,9 @@ A declarative chunk, a migration and a diff plan are each applied as the
 application's owning role rather than as whoever is connected. Statements the
 role is refused (an extension, a shared schema) are re-run as the connector:
 privilege is what separates the two cases and Postgres already reports it, so
-this reacts to `42501` rather than classifying statements up front.
+this reacts to `42501` rather than classifying statements up front. A GRANT or
+REVOKE the role can't carry out only warns (`01006`/`01007`), so those warnings
+are raised as errors and handled the same way.
 """
 
 from contextlib import contextmanager
@@ -114,6 +116,19 @@ def set_applying_role(db: Database, owner: Optional[str]) -> None:
 # SQLSTATE 42501 (insufficient_privilege) — the application role can't do this, so
 # the statement belongs to the connector.
 _INSUFFICIENT_PRIVILEGE = "42501"
+# A GRANT or REVOKE by a role that isn't the grantor only warns, changing nothing.
+_PRIVILEGE_NOT_APPLIED = {
+    "01006": "privilege_not_revoked",
+    "01007": "privilege_not_granted",
+}
+
+
+class PrivilegeNotApplied(Exception):
+    """A GRANT or REVOKE that Postgres let run but left (partly) undone."""
+
+    def __init__(self, sqlstate: str, message: str):
+        super().__init__(message)
+        self.sqlstate = sqlstate
 
 
 def _is_privilege_error(err: Exception) -> bool:
@@ -124,7 +139,37 @@ def _is_privilege_error(err: Exception) -> bool:
     """
     orig = getattr(err, "orig", err)
     code = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
-    return code == _INSUFFICIENT_PRIVILEGE
+    return code == _INSUFFICIENT_PRIVILEGE or code in _PRIVILEGE_NOT_APPLIED
+
+
+def _collect_privilege_warnings(conn, cursor, statement, parameters, context, many):
+    """Start collecting this connection's GRANT/REVOKE warnings afresh."""
+    info = conn.connection.info
+    warnings = info.get("privilege_warnings")
+    if warnings is None:
+        dbapi_connection = conn.connection.dbapi_connection
+        # psycopg 2 reports notices without a SQLSTATE; its statements aren't checked.
+        if not hasattr(dbapi_connection, "add_notice_handler"):
+            return
+        warnings = info["privilege_warnings"] = []
+
+        # A notice's fields are readable only inside the handler, so copy them.
+        def on_notice(diag):
+            if diag.sqlstate in _PRIVILEGE_NOT_APPLIED:
+                warnings.append((diag.sqlstate, diag.message_primary))
+
+        dbapi_connection.add_notice_handler(on_notice)
+    warnings.clear()
+
+
+def _raise_privilege_warnings(conn, cursor, statement, parameters, context, many):
+    """Turn a GRANT/REVOKE that changed nothing into an error ``escalate`` sees."""
+    warnings = conn.connection.info.get("privilege_warnings")
+    if not warnings:
+        return
+    sqlstate, message = warnings[0]
+    warnings.clear()
+    raise PrivilegeNotApplied(sqlstate, message)
 
 
 @contextmanager
@@ -137,6 +182,10 @@ def applied_as_owner(db: Database, owner: str):
     ROLE`` directives: each directive commits on its own, and the role is pinned
     to every connection the engine hands out (``set_applying_role``), so a reset
     issued as a separate statement would not carry over to the next one.
+
+    A GRANT or REVOKE the role may run but not apply (it isn't the grantor) only
+    warns, so within the block those warnings are raised as errors and handled
+    the same way: retried as the connector, and reported if that fails too.
 
     Yields ``None`` -- leaving the session as the connector, i.e. the previous
     behaviour -- when the connector isn't a member of ``owner`` and so can't
@@ -167,8 +216,12 @@ def applied_as_owner(db: Database, owner: str):
             set_applying_role(db, owner)
         return []  # handled: nothing further to run
 
+    event.listen(db.engine, "before_cursor_execute", _collect_privilege_warnings)
+    event.listen(db.engine, "after_cursor_execute", _raise_privilege_warnings)
     try:
         yield escalate
     finally:
+        event.remove(db.engine, "before_cursor_execute", _collect_privilege_warnings)
+        event.remove(db.engine, "after_cursor_execute", _raise_privilege_warnings)
         pin_role(db.engine, None)
         db.run_sql("RESET ROLE", raise_errors=False)

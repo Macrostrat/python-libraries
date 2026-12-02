@@ -46,6 +46,7 @@ from .migrations import (
     ReadinessState,
     _any,
     _not,
+    app_owner_migration,
     column_type_is,
     concrete_migrations,
     custom_type_exists,
