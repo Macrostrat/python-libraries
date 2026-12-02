@@ -1,5 +1,6 @@
 import asyncio
 import sys
+from os import environ
 from pathlib import Path
 from typing import Optional
 
@@ -28,11 +29,12 @@ async def pg_dump(
     if custom_format:
         _args.append("-Fc")
 
-    if user is not None:
+    # In a local container PGUSER carries the URL's user, which -U would override.
+    if user is not None and (command_prefix is not None or not engine.url.username):
         _args += ["-U", user]
     _args += args
 
-    _cmd = _create_command(
+    _cmd, env = _create_command(
         engine,
         "pg_dump",
         args=_args,
@@ -44,25 +46,21 @@ async def pg_dump(
         *_cmd,
         stdout=stdout,
         stderr=asyncio.subprocess.PIPE,
+        env={**environ, **env},
     )
 
 
 async def pg_dump_to_file(engine: Engine, dumpfile: Path | None, **kwargs):
-    proc = await pg_dump(engine, **kwargs)
     if dumpfile is None or dumpfile == sys.stdout:
-        # If we have no dumpfile, just print to stdout
-        await _monitor_stdout(proc)
+        # Inherited, so a binary dump reaches stdout unaltered.
+        proc = await pg_dump(engine, stdout=None, **kwargs)
+        await print_stdout(proc.stderr)
+        await proc.wait()
         return
+    proc = await pg_dump(engine, **kwargs)
     # Open dump file as an async stream
     async with aiofiles.open(dumpfile, mode="wb") as dest:
         await asyncio.gather(
             asyncio.create_task(print_stream_progress(proc.stdout, dest)),
             asyncio.create_task(print_stdout(proc.stderr)),
         )
-
-
-async def _monitor_stdout(proc):
-    await asyncio.gather(
-        asyncio.create_task(print_stdout(proc.stdout)),
-        asyncio.create_task(print_stream_progress(proc.stderr, None)),
-    )

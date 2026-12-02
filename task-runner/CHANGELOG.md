@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.task_runner-v0.1.1...macrostrat.task_runner-v0.1.2)
+
+- Require `macrostrat.database` 4.8.0 or newer.
+
 ## [0.1.1] - 2026-11-23 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.task_runner-v0.1.0...macrostrat.task_runner-v0.1.1)
 
 - Allow redis 8.

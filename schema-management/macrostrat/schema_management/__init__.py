@@ -37,6 +37,7 @@ from .database import (
 from .migrations import (
     INHERIT,
     ApplicationStatus,
+    AppOwnerMigration,
     DBCallable,
     DbEvaluator,
     Migration,

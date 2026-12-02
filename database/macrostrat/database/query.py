@@ -20,6 +20,7 @@ from sqlalchemy.exc import (
     IntegrityError,
     InternalError,
     InvalidRequestError,
+    NotSupportedError,
     OperationalError,
     ProgrammingError,
 )
@@ -90,6 +91,18 @@ _sql_keywords = [
     "ALTER",
     "SET",
     "GRANT",
+    "REVOKE",
+    "REASSIGN",
+    "COMMENT",
+    "TRUNCATE",
+    "REFRESH",
+    "ANALYZE",
+    "VACUUM",
+    "REINDEX",
+    "CLUSTER",
+    "LOCK",
+    "CALL",
+    "DO",
     "WITH",
     "NOTIFY",
     "COPY",
@@ -569,8 +582,16 @@ def _execute_one(
 
 def _should_raise_query_error(err):
     """Determine if an error should be raised for a query or not."""
+    # NotSupportedError covers e.g. altering a column type a view depends on.
     if not isinstance(
-        err, (ProgrammingError, IntegrityError, InternalError, OperationalError)
+        err,
+        (
+            ProgrammingError,
+            IntegrityError,
+            InternalError,
+            OperationalError,
+            NotSupportedError,
+        ),
     ):
         return True
 

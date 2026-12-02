@@ -54,7 +54,7 @@ async def print_stream_progress(
         _print_progress(megabytes_written, prefix=prefix)
 
         if isinstance(out_stream, AsyncBufferedIOBase):
-            out_stream.close()
+            await out_stream.close()
         elif out_stream is not None:
             out_stream.close()
             await out_stream.wait_closed()
