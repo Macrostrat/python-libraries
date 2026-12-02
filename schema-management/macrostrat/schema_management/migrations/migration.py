@@ -217,7 +217,8 @@ def concrete_migrations(base: type = Migration) -> list[type[Migration]]:
             found.append(cls)
             continue
         subclasses = cls.__subclasses__()
-        if len(subclasses) == 0:
+        # A library's base for applications to subclass may have none yet.
+        if len(subclasses) == 0 and not cls.__dict__.get("_abstract", False):
             warnings.warn(
                 f"No subclasses or concrete implementation found for migration class {cls}"
             )

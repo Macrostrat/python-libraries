@@ -12,7 +12,7 @@ from macrostrat.database import Database
 from macrostrat.database.utils import temporary_database
 from macrostrat.schema_management import (
     ApplicationStatus,
-    app_owner_migration,
+    AppOwnerMigration,
     concrete_migrations,
 )
 from macrostrat.schema_management.migrations import reassignments
@@ -85,29 +85,40 @@ def test_excluded_schemas_keep_their_owners_apart_from_included_objects(db):
     assert "ALTER SCHEMA public" not in joined
 
 
+class _Owner(AppOwnerMigration):
+    name = "app-owner"
+    subsystem = "test"
+    app_owner = _OWNER
+    excluded_schemas = ("public",)
+    included_objects = ("public.users",)
+    provision_hint = "create it first"
+
+
+class _Missing(AppOwnerMigration):
+    name = "missing-owner"
+    subsystem = "test"
+    app_owner = "no_such_role"
+
+
 def test_the_migration_converges(db):
-    migration = app_owner_migration(
-        _OWNER,
-        subsystem="test",
-        excluded_schemas=["public"],
-        included_objects=["public.users"],
-        provision_hint="create it first",
-    )
-    assert migration in concrete_migrations()
-    assert migration.name == "app-owner" and migration.owner is None
-    instance = migration()
+    found = concrete_migrations()
+    assert _Owner in found and AppOwnerMigration not in found
+    instance = _Owner()
+    assert instance.owner is None
+    assert instance.description == f"Make {_OWNER} the owner of what another role built"
     assert instance.should_apply(db) == ApplicationStatus.CAN_APPLY
     instance.apply(db)
     assert instance.should_apply(db) == ApplicationStatus.APPLIED
     owner = db.run_query(
-        "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'app.notes_id_seq'::regclass"
+        "SELECT pg_get_userbyid(relowner) FROM pg_class"
+        " WHERE oid = 'app.notes_id_seq'::regclass"
     ).scalar()
     assert owner == _OWNER  # moved with its table
+    assert instance.explain(db) == [f"no {_OWNER} role: create it first"]
 
-    missing = app_owner_migration("no_such_role", subsystem="test")()
+    missing = _Missing()
     assert missing.should_apply(db) == ApplicationStatus.CANT_APPLY
     assert missing.explain(db) == ["no no_such_role role"]
-    assert instance.explain(db) == [f"no {_OWNER} role: create it first"]
 
 
 def test_plans_ignore_grants_on_extension_tables(db):

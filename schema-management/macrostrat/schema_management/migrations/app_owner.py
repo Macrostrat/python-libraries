@@ -2,7 +2,7 @@
 
 A declarative build is applied as the owning role, but a plan is ownership-blind,
 so a database built or restored as another role (a cluster's superuser) keeps
-that role's objects. The migration this makes converges it with one
+that role's objects. `AppOwnerMigration` converges it with one
 ``ALTER … OWNER TO`` per object. Extension members are left alone.
 """
 
@@ -99,60 +99,65 @@ def reassignments(
     return [r.statement for r in db.run_query(_REASSIGNMENTS, params)]
 
 
-def app_owner_migration(
-    owner: str,
-    *,
-    subsystem: str,
-    name: str = "app-owner",
-    excluded_schemas: Iterable[str] = DEFAULT_EXCLUDED_SCHEMAS,
-    included_objects: Iterable[str] = (),
-    include_servers: bool = True,
-    provision_hint: Optional[str] = None,
-    readiness_state: str = "ga",
-) -> type[Migration]:
-    """A migration re-owning to *owner* what another role holds.
+class AppOwnerMigration(Migration):
+    """Re-owns to `app_owner` what another role holds.
 
-    Schemas in *excluded_schemas* keep their owners, apart from the tables and
-    types named in *included_objects* (``"public.users"``). *provision_hint* is
-    shown when the role doesn't exist yet. Assign the result at module level in
-    the application's migrations package: the runner finds migrations among
-    `Migration`'s subclasses, which are only weakly held.
+    Subclass it in the application's migrations, with a `name`:
+
+    .. code-block:: python
+
+        class RockdOwner(AppOwnerMigration):
+            name = "app-owner"
+            subsystem = "rockd"
+            app_owner = "rockd"
+
+    Schemas in `excluded_schemas` keep their owners, apart from the tables and
+    types named in `included_objects` (``"public.users"``). `provision_hint` is
+    shown when the role doesn't exist yet.
     """
-    options = dict(
-        excluded_schemas=tuple(excluded_schemas),
-        included_objects=tuple(included_objects),
-        include_servers=include_servers,
-    )
 
-    class AppOwnerMigration(Migration):
-        owner = None  # re-owning another role's objects needs the connector
-        load_sql_files = False
+    _abstract = True
+    app_owner: str
+    excluded_schemas: tuple[str, ...] = DEFAULT_EXCLUDED_SCHEMAS
+    included_objects: tuple[str, ...] = ()
+    include_servers: bool = True
+    provision_hint: Optional[str] = None
 
-        def should_apply(self, db: Database) -> ApplicationStatus:
-            exists = db.run_query(
-                "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :owner)",
-                dict(owner=self.app_owner),
-            ).scalar()
-            if not exists:
-                return ApplicationStatus.CANT_APPLY
-            if reassignments(db, self.app_owner, **options):
-                return ApplicationStatus.CAN_APPLY
-            return ApplicationStatus.APPLIED
+    owner = None  # re-owning another role's objects needs the connector
+    load_sql_files = False
+    readiness_state = "ga"
 
-        def explain(self, db: Database) -> list[str]:
-            hint = f": {provision_hint}" if provision_hint else ""
-            return [f"no {self.app_owner} role{hint}"]
+    @property
+    def description(self) -> str:
+        return f"Make {self.app_owner} the owner of what another role built"
 
-        def apply(self, db: Database):
-            statements = reassignments(db, self.app_owner, **options)
-            db.session.commit()
-            print(f"Re-owning {len(statements)} objects to {self.app_owner}")
-            for statement in statements:
-                db.run_sql(statement, raise_errors=True)
+    def _reassignments(self, db: Database) -> list[str]:
+        return reassignments(
+            db,
+            self.app_owner,
+            excluded_schemas=self.excluded_schemas,
+            included_objects=self.included_objects,
+            include_servers=self.include_servers,
+        )
 
-    AppOwnerMigration.name = name
-    AppOwnerMigration.description = f"Make {owner} the owner of what another role built"
-    AppOwnerMigration.subsystem = subsystem
-    AppOwnerMigration.readiness_state = readiness_state
-    AppOwnerMigration.app_owner = owner
-    return AppOwnerMigration
+    def should_apply(self, db: Database) -> ApplicationStatus:
+        exists = db.run_query(
+            "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :owner)",
+            dict(owner=self.app_owner),
+        ).scalar()
+        if not exists:
+            return ApplicationStatus.CANT_APPLY
+        if self._reassignments(db):
+            return ApplicationStatus.CAN_APPLY
+        return ApplicationStatus.APPLIED
+
+    def explain(self, db: Database) -> list[str]:
+        hint = f": {self.provision_hint}" if self.provision_hint else ""
+        return [f"no {self.app_owner} role{hint}"]
+
+    def apply(self, db: Database):
+        statements = self._reassignments(db)
+        db.session.commit()
+        print(f"Re-owning {len(statements)} objects to {self.app_owner}")
+        for statement in statements:
+            db.run_sql(statement, raise_errors=True)

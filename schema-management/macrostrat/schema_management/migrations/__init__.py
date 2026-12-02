@@ -7,7 +7,7 @@ an application: the database, the migrations, the class of environment, the role
 that owns what migrations create, and what to do once they have applied.
 """
 
-from .app_owner import app_owner_migration, extension_member, reassignments
+from .app_owner import AppOwnerMigration, extension_member, reassignments
 from .conditions import (
     DBCallable,
     DbEvaluator,
