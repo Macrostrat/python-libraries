@@ -657,3 +657,16 @@ def test_binding_within_view_definition(db):
     # Run the view
     res = db.run_query("SELECT * FROM test_view").scalar()
     assert res == _text
+
+
+def test_less_common_statements_are_summarized_as_sql():
+    from macrostrat.database.query import infer_is_sql_text, summarize_statement
+
+    for sql in [
+        "REASSIGN OWNED BY a TO b",
+        "revoke insert, update on t from r",
+        "REFRESH MATERIALIZED VIEW m",
+        "COMMENT ON TABLE t IS 'x'",
+    ]:
+        assert infer_is_sql_text(sql)
+        assert summarize_statement(sql + ";") == sql

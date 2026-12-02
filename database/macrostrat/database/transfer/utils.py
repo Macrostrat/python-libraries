@@ -3,9 +3,10 @@ from urllib.parse import quote
 from rich.console import Console
 from sqlalchemy.engine import Engine
 from sqlalchemy.engine.url import URL
-from sqlalchemy_utils import create_database, database_exists, drop_database
 
 from macrostrat.utils import ApplicationError, get_logger
+
+from ..utils import create_database, database_exists, drop_database
 
 console = Console()
 
@@ -43,7 +44,7 @@ def _create_database_if_not_exists(
         msg = f"Database [bold underline]{database}[/] already exists"
         if overwrite:
             console.print(f"{msg}, overwriting")
-            drop_database(_url)
+            drop_database(_url, force=False)
             db_exists = False
         elif not allow_exists:
             raise ApplicationError(msg, details="Use `--overwrite` to overwrite")

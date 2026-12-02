@@ -125,3 +125,23 @@ def test_source_database_survives_being_cloned(database_url):
         source.engine.dispose()
     finally:
         drop_database(source_url, force=True, allow_missing=True)
+
+
+def test_cluster_operations_use_psycopg_3(database_url, monkeypatch):
+    """A bare `postgresql://` URL would otherwise reach sqlalchemy-utils as psycopg2."""
+    from macrostrat.database import utils
+
+    url = database_url.set(drivername="postgresql", database="psycopg_driver_test")
+    seen = []
+    exists = utils._database_exists
+
+    def recording_exists(url):
+        seen.append(url.drivername)
+        return exists(url)
+
+    monkeypatch.setattr(utils, "_database_exists", recording_exists)
+    create_database(url)
+    assert utils.database_exists(url)
+    drop_database(url)
+    assert not utils.database_exists(url)
+    assert set(seen) == {"postgresql+psycopg"}

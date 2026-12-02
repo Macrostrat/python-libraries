@@ -20,7 +20,7 @@ from sqlalchemy.schema import Table
 from sqlalchemy.sql.elements import ClauseElement
 from sqlalchemy_utils import (
     create_database as _create_database,
-    database_exists,
+    database_exists as _database_exists,
     drop_database as _drop_database,
 )
 
@@ -111,6 +111,18 @@ def temporary_database(
             drop_database(engine, force=force_drop)
 
 
+def _psycopg_url(url: URL) -> URL:
+    # sqlalchemy-utils connects with the URL as given, and `postgresql://` means psycopg2.
+    if "postgres" in url.drivername:
+        return url.set(drivername="postgresql+psycopg")
+    return url
+
+
+def database_exists(_input: DatabaseInput) -> bool:
+    """Whether the database exists, checked over psycopg 3."""
+    return _database_exists(_psycopg_url(get_database_url(_input)))
+
+
 def drop_database(_input: DatabaseInput, force=None, allow_missing=False):
     """Drop a database.
 
@@ -121,7 +133,7 @@ def drop_database(_input: DatabaseInput, force=None, allow_missing=False):
     force: bool
         If true, use the `force` parameter
     """
-    url = get_database_url(_input)
+    url = _psycopg_url(get_database_url(_input))
     if not database_exists(url):
         if not allow_missing:
             raise ValueError(f"Database {url} does not exist")
@@ -367,7 +379,7 @@ def create_database(_input: DatabaseInput, **kwargs):
     kwargs : dict
         Additional keyword arguments to pass to `sqlalchemy_utils.create_database`.
     """
-    url = get_database_url(_input)
+    url = _psycopg_url(get_database_url(_input))
     db_exists = database_exists(url)
 
     should_replace = kwargs.pop("replace", False)

@@ -211,6 +211,11 @@ class Database(object):
         return get_dataframe(self.engine, *args)
 
     @property
+    def url(self) -> URL:
+        """The engine's URL"""
+        return self.engine.url
+
+    @property
     def inspector(self):
         if self.__inspector__ is None:
             self.__inspector__ = inspect(self.engine)

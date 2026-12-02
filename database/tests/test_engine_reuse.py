@@ -126,3 +126,8 @@ def test_database_connect_listener_fires_postgresql(database_url):
     finally:
         eng.dispose()
 
+
+
+def test_database_exposes_its_url():
+    db = Database("sqlite+pysqlite:///:memory:")
+    assert db.url is db.engine.url

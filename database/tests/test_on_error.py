@@ -160,3 +160,21 @@ def test_pg_decline_reraises(pg_db):
             on_error=lambda ctx, err, connectable: None,
             raise_errors=True,
         )
+
+
+def test_unsupported_alter_is_reported_and_skipped(database_url):
+    """Changing a column type a view depends on is reported, not raised."""
+    url = make_url(str(database_url)).set(database="on_error_not_supported")
+    with temporary_database(url, force_drop=True) as engine:
+        db = Database(engine)
+        db.run_sql(
+            """
+            CREATE TABLE projects (project varchar(10));
+            CREATE VIEW project_names AS SELECT project FROM projects;
+            ALTER TABLE projects ALTER COLUMN project SET DATA TYPE text;
+            CREATE TABLE after_the_error (id int);
+            """
+        )
+        assert db.run_query("SELECT to_regclass('after_the_error')").scalar()
+        db.session.close()
+        engine.dispose()
