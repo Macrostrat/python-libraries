@@ -165,6 +165,34 @@ def test_empty_tile_matches_the_requested_size(client):
     assert Image.open(BytesIO(response.content)).size == (512, 512)
 
 
+class TestScaleSuffix:
+    """titiler 2 dropped `@{scale}x` for `?tilesize=`; the old URLs still work."""
+
+    @staticmethod
+    def size(response) -> tuple[int, int]:
+        from PIL import Image
+
+        assert response.status_code == 200
+        return Image.open(BytesIO(response.content)).size
+
+    def test_suffix_is_tilesize(self, client):
+        scaled = client.get(tile_path(*OVERLAP, 12, "@2x.png"))
+        sized = client.get(tile_path(*OVERLAP, 12, ".png") + "?tilesize=512")
+        assert self.size(scaled) == (512, 512)
+        assert scaled.content == sized.content
+
+    def test_no_suffix_is_the_grid_size(self, client):
+        assert self.size(client.get(tile_path(*OVERLAP, 12))) == (256, 256)
+
+    def test_explicit_tilesize_wins(self, client):
+        response = client.get(tile_path(*OVERLAP, 12, "@2x.png") + "?tilesize=256")
+        assert self.size(response) == (256, 256)
+
+    def test_other_query_parameters_are_kept(self, client):
+        response = client.get(tile_path(*OVERLAP, 12, "@2x.png") + "?f=jpg")
+        assert response.status_code == 200
+
+
 def test_empty_tile_in_an_opaque_format_stays_a_204(client):
     """JPEG has no alpha channel, so there is no empty tile to draw."""
     response = client.get(tile_path(*EMPTY, 12, ".jpg"))

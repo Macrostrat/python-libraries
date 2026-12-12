@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Optional
+from urllib.parse import parse_qsl, urlencode
 
 from fastapi import APIRouter, FastAPI, Query, Request
 from rio_tiler.types import RIOResampling
@@ -87,16 +88,58 @@ class RasterLayerConfig:
         return factory.router
 
 
-# A tile route's path tail: `/tiles/{tms}/{z}/{x}/{y}`, optionally `@{scale}x`
-# and a format extension. Used only to tell a tile request apart from a `/point`
-# or `/assets` one, and to size the empty image.
-_TILE_PATH = re.compile(
-    r"/tiles/[^/]+/\d+/\d+/\d+(?:@(?P<scale>\d+)x)?(?:\.(?P<format>\w+))?$"
+# A tile route's path tail: `/tiles/{tms}/{z}/{x}/{y}` and a format extension.
+# Used only to tell a tile request apart from a `/point` or `/assets` one.
+_TILE_PATH = re.compile(r"/tiles/[^/]+/\d+/\d+/\d+(?:\.(?P<format>\w+))?$")
+
+# titiler 1's scale suffix, `/tiles/{tms}/{z}/{x}/{y}@{scale}x{.format}`.
+_SCALED_TILE_PATH = re.compile(
+    r"(?P<tile>/tiles/[^/]+/\d+/\d+/\d+)@(?P<scale>\d+)x(?P<format>\.\w+)?$"
 )
 
-# Every tile grid served here is 256-based; `@2x` doubles it, which is what a
-# tile *with* data comes back as.
+# Every tile grid served here is 256-based, the size of a tile without
+# `tilesize`; `@2x` is 512.
 TILE_SIZE = 256
+
+
+class TileScaleSuffix:
+    """Serve titiler 1's `@{scale}x` tile URLs, which titiler 2 dropped.
+
+    Rewritten to titiler 2's `?tilesize=`, so clients, cache keys and request
+    classification keep the URLs they have. An explicit `tilesize` wins.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            scope = _unscaled(scope)
+        await self.app(scope, receive, send)
+
+
+def _unscaled(scope: dict) -> dict:
+    match = _SCALED_TILE_PATH.search(scope["path"])
+    if match is None:
+        return scope
+    path = _SCALED_TILE_PATH.sub(r"\g<tile>\g<format>", scope["path"])
+    raw_path = scope.get("raw_path")
+    if raw_path is not None:
+        raw_path = _SCALED_TILE_PATH.sub(
+            r"\g<tile>\g<format>", raw_path.decode("latin-1")
+        ).encode("latin-1")
+    query = parse_qsl(scope["query_string"].decode("latin-1"), keep_blank_values=True)
+    if not any(key == "tilesize" for key, _ in query):
+        query.append(("tilesize", str(int(match.group("scale")) * TILE_SIZE)))
+    query_string = urlencode(query).encode("latin-1")
+    return {**scope, "path": path, "raw_path": raw_path, "query_string": query_string}
+
+
+def install_tile_scale_suffix(app: FastAPI) -> None:
+    """Accept `@{scale}x` tile URLs everywhere on `app`, once."""
+    if not any(m.cls is TileScaleSuffix for m in app.user_middleware):
+        app.add_middleware(TileScaleSuffix)
+
 
 # Formats an empty tile can be drawn in. Anything else (JPEG, which has no alpha
 # channel, or a data format like NPY) keeps the bodyless 204.
@@ -156,11 +199,11 @@ async def _empty_tile(request: Request, exc: Exception) -> Response:
     if fmt not in TRANSPARENT_FORMATS:
         return _no_content()
 
-    scale = int(match.group("scale") or 1)
-    return Response(
-        _transparent_png(scale * TILE_SIZE),
-        media_type="image/png",
-    )
+    size = TILE_SIZE
+    tilesize = request.query_params.get("tilesize", "")
+    if tilesize.isdigit() and 0 < int(tilesize) <= 4096:
+        size = int(tilesize)
+    return Response(_transparent_png(size), media_type="image/png")
 
 
 def install_exception_handlers(app: FastAPI) -> None:
@@ -189,6 +232,7 @@ def register_raster_layers(
 ) -> None:
     """Mount each layer at `<prefix>/<slug>`."""
     install_exception_handlers(app)
+    install_tile_scale_suffix(app)
     for config in configs:
         mount = f"{prefix}/{config.slug}"
         app.include_router(
