@@ -159,6 +159,12 @@ class TestInteractiveConfirm:
         gate(AccessScope.Data, settings=s, action="restore")
         assert "Restore in development" in tty.prompts[0]
 
+    def test_the_prompt_keeps_the_action_s_case(self, tty):
+        tty.feed("y")
+        s = _Settings(policy_for("development", "development"))
+        gate(AccessScope.Data, settings=s, action="copy GEBCOIceTopo/")
+        assert "Copy GEBCOIceTopo/ in development" in tty.prompts[0]
+
 
 class TestInteractiveTyped:
     def test_exact_environment_name_proceeds(self, tty):
