@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0] - 2026-12-12 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.raster_layers-v0.4.6...macrostrat.raster_layers-v0.5.0)
+
+- Require rio-tiler 9.4.1, titiler 2.5 and FastAPI 0.140.7 or later; point reads in a raster's last row or column no longer fail under a nodata override.
+- Keep `@{scale}x` tile URLs working: `register_raster_layers` installs `TileScaleSuffix`, which rewrites them to titiler 2's `?tilesize=`.
+- Require `macrostrat.raster_index` 0.7.0 or newer.
+
 ## [0.4.6] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.raster_layers-v0.4.5...macrostrat.raster_layers-v0.4.6)
 
 - Require `macrostrat.raster_index` 0.6.3 or newer.

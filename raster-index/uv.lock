@@ -389,7 +389,7 @@ dev = [{ name = "macrostrat-utils", editable = "../utils" }]
 
 [[package]]
 name = "macrostrat-raster-index"
-version = "0.6.3"
+version = "0.7.0"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
