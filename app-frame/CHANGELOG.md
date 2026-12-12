@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.3.1] - 2026-12-12 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.app_frame-v3.3.0...macrostrat.app_frame-v3.3.1)
+
+- Keep the case of the action in confirmation prompts, which had lowercased paths and names.
+
 ## [3.3.0] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.app_frame-v3.2.1...macrostrat.app_frame-v3.3.0)
 
 - Add `Settings.database_url` and `Settings.describe_database`, which accept a URL or a table of connection fields.

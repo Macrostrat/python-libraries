@@ -44,6 +44,11 @@ class UnknownEnvironment(Refusal):
     """An environment the config file does not define."""
 
 
+def _sentence(text: str) -> str:
+    # Not str.capitalize, which lowercases paths and table names.
+    return text[:1].upper() + text[1:]
+
+
 def is_interactive() -> bool:
     """Whether a person is plausibly at a terminal: agents and CI have none."""
     try:
@@ -179,9 +184,9 @@ def require_access(
                     f"on. Re-run it interactively{bypass}.{inferred}"
                 ),
             )
-        answer = ask(f"{what.capitalize()} in {env}. Proceed? [y/N] ")
+        answer = ask(f"{_sentence(what)} in {env}. Proceed? [y/N] ")
         if answer.lower() not in ("y", "yes"):
-            raise AccessRefused(f"{what.capitalize()} in {env} was declined")
+            raise AccessRefused(f"{_sentence(what)} in {env} was declined")
         return None
 
     if not interactive():
@@ -205,7 +210,7 @@ def require_access(
         )
 
     typed = ask(
-        f"{what.capitalize()} in {env} ({klass}). "
+        f"{_sentence(what)} in {env} ({klass}). "
         "Type the environment name to proceed: "
     )
     if typed != env:
