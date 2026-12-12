@@ -73,6 +73,17 @@ def dem_index(database_url, pytestconfig, dem_files):
 
 
 class TestPoint:
+    def test_the_last_column_and_row_are_read(self, dem_index):
+        """Read through the nodata override's WarpedVRT, which rio-tiler before
+        9.4.1 refused there as a boundless read (a 500 at 10°E 25°N)."""
+        pixel = (FINE_BOUNDS[2] - FINE_BOUNDS[0]) / 128
+        east = (FINE_BOUNDS[2] - pixel / 4, LAND_POINT[1])
+        south = (LAND_POINT[0], FINE_BOUNDS[1] + pixel / 4)
+        for lng, lat in (east, south):
+            sample = sample_point(dem_index, LAYERS, lng, lat)
+            assert sample.source.slug == "fine"
+            assert sample.value >= 1000
+
     def test_land_is_read_from_the_fine_raster(self, dem_index):
         sample = sample_point(dem_index, LAYERS, *LAND_POINT)
         assert sample.source.slug == "fine"

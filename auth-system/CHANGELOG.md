@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.0] - 2026-12-12 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.auth_system-v1.2.1...macrostrat.auth_system-v1.3.0)
+
+- Require FastAPI 0.140.7 or later.
+
 ## [1.2.1] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.auth_system-v1.2.0...macrostrat.auth_system-v1.2.1)
 
 - Require `macrostrat.database` 4.8.0 or newer.
