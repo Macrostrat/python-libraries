@@ -379,3 +379,36 @@ def test_only_releases_named_packages_and_keeps_the_rest(services: Path):
 def test_only_needs_pending_changes_for_a_stable_package(services: Path):
     with raises(ChangeError):
         plan_releases([], find_packages(services), services, only=["web"])
+
+
+# --- uv workspaces ----------------------------------------------------------
+
+WORKSPACE_CONFIG = """
+[project]
+name = "example"
+version = "1.0.0"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+"example.engine" = { workspace = true }
+"example.client" = { workspace = true }
+"""
+
+
+def test_workspace_members_are_found_by_project_name(tmp_path: Path):
+    (tmp_path / "pyproject.toml").write_text(WORKSPACE_CONFIG)
+    (tmp_path / "packages").mkdir()
+    write_package(tmp_path, "packages/client", "example.client", "2.2.0")
+    # Source names match members by normalized name
+    write_package(tmp_path, "packages/engine", "example-engine", "3.0.1")
+
+    engine, client = find_packages(tmp_path)
+
+    assert engine.tag == "example.engine-v3.0.1"
+    assert engine.path == (tmp_path / "packages" / "engine").resolve()
+    assert client.tag == "example.client-v2.2.0"

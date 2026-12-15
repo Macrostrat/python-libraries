@@ -1,10 +1,11 @@
 """Discovery and metadata for the packages in this monorepo.
 
 Packages are found through the root ``pyproject.toml``'s ``[tool.uv.sources]``
-table, which is the same list that ``mono install`` operates on. A repository
-whose releasable units are not uv sources (deployed services, say) lists them
-instead as directory globs in ``[tool.mono] packages``; each is then named by
-its directory, and may keep its version in ``package.json``.
+table, which is the same list that ``mono install`` operates on. Each is given by
+its path, or as a member of the root's uv workspace. A repository whose
+releasable units are not uv sources (deployed services, say) lists them instead
+as directory globs in ``[tool.mono] packages``; each is then named by its
+directory, and may keep its version in ``package.json``.
 """
 
 import json
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 import requests
+from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 from toml import load
 
@@ -31,6 +33,31 @@ def load_pkg_config(fp: Path) -> dict:
 def get_local_dependencies(pkg_cfg: dict) -> dict:
     """Get UV source packages that are local to the project."""
     return pkg_cfg["tool"]["uv"]["sources"]
+
+
+def workspace_members(root: Path, pkg_cfg: dict) -> dict[str, Path]:
+    """Directories of the root's uv workspace members, by normalized name."""
+    workspace = pkg_cfg["tool"]["uv"].get("workspace", {})
+    members = {}
+    for pattern in workspace.get("members", []):
+        for path in sorted(root.glob(pattern)):
+            if (path / "pyproject.toml").exists():
+                name = load_pkg_config(path)["project"]["name"]
+                members[canonicalize_name(name)] = path
+    return members
+
+
+def local_package_paths(root: Path) -> dict[str, Path]:
+    """Directories of the packages in the root's ``[tool.uv.sources]``, in order."""
+    cfg = load_pkg_config(root)
+    members = workspace_members(root, cfg)
+    paths = {}
+    for name, source in get_local_dependencies(cfg).items():
+        if source.get("workspace"):
+            paths[name] = members[canonicalize_name(name)].resolve()
+        elif "path" in source:
+            paths[name] = (root / source["path"]).resolve()
+    return paths
 
 
 def mono_config(root: Path) -> dict:
@@ -131,14 +158,10 @@ def find_packages(root: Path = Path.cwd()) -> list[Package]:
     if patterns is not None:
         return find_package_directories(root, patterns)
 
-    sources = get_local_dependencies(load_pkg_config(root))
-    packages = []
-    for name, source in sources.items():
-        path = source.get("path")
-        if path is None:
-            continue
-        packages.append(Package(name=name, path=(root / path).resolve()))
-    return packages
+    return [
+        Package(name=name, path=path)
+        for name, path in local_package_paths(root).items()
+    ]
 
 
 def find_package_directories(root: Path, patterns: list[str]) -> list[Package]:
