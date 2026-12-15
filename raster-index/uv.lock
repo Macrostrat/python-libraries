@@ -353,7 +353,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.8.0"
+version = "4.8.1"
 source = { editable = "../database" }
 dependencies = [
     { name = "aiofiles" },
@@ -389,7 +389,7 @@ dev = [{ name = "macrostrat-utils", editable = "../utils" }]
 
 [[package]]
 name = "macrostrat-raster-index"
-version = "0.7.0"
+version = "0.7.1"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [

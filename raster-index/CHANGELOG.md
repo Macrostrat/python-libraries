@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.1] - 2026-12-15 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.raster_index-v0.7.0...macrostrat.raster_index-v0.7.1)
+
+- Require `macrostrat.database` 4.8.1 or newer.
+
 ## [0.7.0] - 2026-12-12 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.raster_index-v0.6.3...macrostrat.raster_index-v0.7.0)
 
 - Require rio-tiler 9.4.1 or later.

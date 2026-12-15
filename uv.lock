@@ -663,7 +663,7 @@ requires-dist = [
 
 [[package]]
 name = "macrostrat-auth-system"
-version = "1.3.0"
+version = "1.3.1"
 source = { editable = "auth-system" }
 dependencies = [
     { name = "bcrypt" },
@@ -700,7 +700,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.8.0"
+version = "4.8.1"
 source = { editable = "database" }
 dependencies = [
     { name = "aiofiles" },
@@ -736,7 +736,7 @@ dev = [{ name = "macrostrat-utils", editable = "utils" }]
 
 [[package]]
 name = "macrostrat-dinosaur"
-version = "4.3.1"
+version = "4.3.2"
 source = { editable = "dinosaur" }
 dependencies = [
     { name = "docker" },
@@ -860,7 +860,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-raster-index"
-version = "0.7.0"
+version = "0.7.1"
 source = { editable = "raster-index" }
 dependencies = [
     { name = "macrostrat-database" },
@@ -903,7 +903,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-raster-layers"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "raster-layers" }
 dependencies = [
     { name = "attrs" },
@@ -940,7 +940,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-schema-management"
-version = "2.1.0"
+version = "2.1.1"
 source = { editable = "schema-management" }
 dependencies = [
     { name = "click" },
@@ -982,7 +982,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-task-runner"
-version = "0.1.2"
+version = "0.1.3"
 source = { editable = "task-runner" }
 dependencies = [
     { name = "macrostrat-database" },

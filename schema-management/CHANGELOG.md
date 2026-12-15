@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.1] - 2026-12-15 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.schema_management-v2.1.0...macrostrat.schema_management-v2.1.1)
+
+- Require `macrostrat.database` 4.8.1 or newer.
+
 ## [2.1.0] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.schema_management-v2.0.1...macrostrat.schema_management-v2.1.0)
 
 - Add `AppOwnerMigration`, a base for a migration re-owning to an application's role what another role built.

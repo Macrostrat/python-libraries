@@ -478,7 +478,7 @@ wheels = [
 
 [[package]]
 name = "macrostrat-auth-system"
-version = "1.3.0"
+version = "1.3.1"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
@@ -524,7 +524,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-database"
-version = "4.8.0"
+version = "4.8.1"
 source = { editable = "../database" }
 dependencies = [
     { name = "aiofiles" },

@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.8.1] - 2026-12-15 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.database-v4.8.0...macrostrat.database-v4.8.1)
+
+- Allow `sqlparse` 0.6, which fixes several denial-of-service vulnerabilities.
+
 ## [4.8.0] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.database-v4.7.0...macrostrat.database-v4.8.0)
 
 - Add `create_database_cli` (`cli` extra): `db` commands (psql, dump, restore, tables, disconnect, copy) for an application's CLI.
