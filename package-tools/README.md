@@ -4,7 +4,8 @@ Tools for managing packages in a Python monorepo: version changes, release
 status, and publishing to PyPI. Requires `uv` (version 2.0.0 and later).
 
 The `mono` command operates on the packages listed in the root
-`pyproject.toml`'s `[tool.uv.sources]`, or on the directories matched by
+`pyproject.toml`'s `[tool.uv.sources]`, given by path or as members of its uv
+workspace, or on the directories matched by
 `[tool.mono] packages` (see [Service repositories](#service-repositories)).
 
 | Command | What it does |

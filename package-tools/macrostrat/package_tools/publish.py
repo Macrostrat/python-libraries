@@ -23,7 +23,8 @@ from .packages import Package, find_packages, is_published, released_by
 
 
 def build_module(pkg: Package):
-    cmd("uv build --clear", cwd=pkg.path)
+    # A workspace member would otherwise build into the workspace root's dist/
+    cmd("uv build --clear --out-dir dist", cwd=pkg.path)
 
 
 def publish_module(pkg: Package) -> bool:
