@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.2] - 2026-12-15 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.dinosaur-v4.3.1...macrostrat.dinosaur-v4.3.2)
+
+- Require `macrostrat.database` 4.8.1 or newer.
+
 ## [4.3.1] - 2026-12-02 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.dinosaur-v4.3.0...macrostrat.dinosaur-v4.3.1)
 
 - Require `macrostrat.database` 4.8.0 or newer.

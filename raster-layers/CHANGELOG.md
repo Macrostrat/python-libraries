@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.1] - 2026-12-15 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.raster_layers-v0.5.0...macrostrat.raster_layers-v0.5.1)
+
+- Require `macrostrat.raster_index` 0.7.1 or newer.
+
 ## [0.5.0] - 2026-12-12 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.raster_layers-v0.4.6...macrostrat.raster_layers-v0.5.0)
 
 - Require rio-tiler 9.4.1, titiler 2.5 and FastAPI 0.140.7 or later; point reads in a raster's last row or column no longer fail under a nodata override.
