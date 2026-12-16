@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.1.2] - 2026-12-16 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.schema_management-v2.1.1...macrostrat.schema_management-v2.1.2)
+
+- Planning no longer fails with a `KeyError` on `pg_temp_…` while another session has a temporary table with a constraint.
+
 ## [2.1.1] - 2026-12-15 [_changes_](https://github.com/Macrostrat/python-libraries/compare/macrostrat.schema_management-v2.1.0...macrostrat.schema_management-v2.1.1)
 
 - Require `macrostrat.database` 4.8.1 or newer.

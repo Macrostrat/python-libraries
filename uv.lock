@@ -940,7 +940,7 @@ dev = [
 
 [[package]]
 name = "macrostrat-schema-management"
-version = "2.1.1"
+version = "2.1.2"
 source = { editable = "schema-management" }
 dependencies = [
     { name = "click" },
