@@ -16,7 +16,8 @@ system. It is divided into two submodules:
   provides the login, callback, refresh, logout and `me` routes; the application
   supplies a `UserStore` that maps an ORCID iD to its own account and Postgres
   role. `SessionReader` is the matching request dependency. The access token is
-  also a valid PostgREST JWT. First used by Mapboard.
+  also a valid PostgREST JWT. First used by Mapboard. With an `AppSessionStore`,
+  native apps can sign in too: see `session/app_session.py`.
 
 We plan to gradually converge the functionality of both versions while phasing
 out the legacy system.
