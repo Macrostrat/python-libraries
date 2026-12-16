@@ -69,23 +69,6 @@ def _types_off_search_path(query):
     return query
 
 
-# The stock query names only the first session's temporary schemas, so it found
-# constraints on temporary tables that no other query had loaded.
-CONSTRAINTS_QUERY_FIXES = {
-    ", 'pg_temp_1', 'pg_toast_temp_1')": (
-        ") and nspname not like 'pg_temp_%' and nspname not like 'pg_toast_temp_%'"
-    ),
-}
-
-
-def _skip_temporary_constraints(query):
-    if isinstance(query, TextClause):
-        return text(_skip_temporary_constraints(query.text))
-    for old, new in CONSTRAINTS_QUERY_FIXES.items():
-        query = query.replace(old, new)
-    return query
-
-
 class SchemaInspector(PostgreSQL):
     included_schemas = ["public"]
 
@@ -96,10 +79,12 @@ class SchemaInspector(PostgreSQL):
         super().__init__(conn)
 
     def load_all(self):
-        # Large unmanaged schemas can dominate the catalog; never read them.
+        # Large unmanaged schemas can dominate the catalog; never read them. Nor other
+        # sessions' temporary ones, which the stock constraints query lets through.
         query = (
             "SELECT nspname FROM pg_catalog.pg_namespace"
-            " WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'"
+            " WHERE nspname <> 'information_schema'"
+            " AND (nspname NOT LIKE 'pg\\_%' OR nspname LIKE 'pg\\_%temp\\_%')"
         )
         if self.connection_type == "sqlalchemy":
             query = text(query)
@@ -108,7 +93,6 @@ class SchemaInspector(PostgreSQL):
         if self.connection_type == "sqlalchemy":
             self.PRIVILEGES_QUERY = text(PRIVILEGES_QUERY)
         self.TYPES_QUERY = _types_off_search_path(self.TYPES_QUERY)
-        self.CONSTRAINTS_QUERY = _skip_temporary_constraints(self.CONSTRAINTS_QUERY)
         self.exclude_schemas([s for s in present if s not in self.included_schemas])
         super().load_all()
 
