@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from pytest import mark
 
 from macrostrat.schema_management.plan.inspect import (
+    CONSTRAINTS_QUERY_FIXES,
     SCHEMA_FILTERED_QUERIES,
     SYSTEM_SCHEMAS,
     TYPES_QUERY_FIXES,
@@ -62,3 +63,15 @@ def test_types_query_reads_types_off_the_search_path(connection):
     fixed = str(_types_off_search_path(query))
     assert "pg_type_is_visible" not in fixed
     assert "t.typname AS name" in fixed
+
+
+@mark.parametrize("connection", _CONNECTIONS)
+def test_constraints_query_skips_temporary_tables(connection):
+    """`results` keeps the wording the constraints-query fix replaces.
+
+    If an upgrade rewords it, planning fails again while any other session has a
+    temporary table with a constraint.
+    """
+    query = str(_QueriesOnly(_CONNECTIONS[connection]).CONSTRAINTS_QUERY)
+    for old in CONSTRAINTS_QUERY_FIXES:
+        assert old in query, old

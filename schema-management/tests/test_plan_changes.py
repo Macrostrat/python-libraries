@@ -57,3 +57,18 @@ def test_inspection_accepts_url_options_with_spaces(urls):
     empty, populated = urls
     url = populated.update_query_dict({"options": "-c search_path=s"})
     assert _creates_table(_plan(empty, db_conn=url))
+
+
+def test_other_sessions_temporary_tables_are_ignored(urls):
+    empty, populated = urls
+    # Two sessions, as one might be given the only temporary schema the stock
+    # constraints query skips.
+    db = Database(empty)
+    with db.engine.connect() as first, db.engine.connect() as second:
+        for conn in (first, second):
+            conn.exec_driver_sql("CREATE TEMP TABLE scratch (id integer PRIMARY KEY)")
+            conn.commit()
+        statements = _plan(empty, db_conn=populated)
+    db.engine.dispose()
+    assert _creates_table(statements)
+    assert not any("scratch" in s for s in statements)
