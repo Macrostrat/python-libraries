@@ -7,6 +7,10 @@ from pydantic import BaseModel
 ORCID_BASE_URL = "https://orcid.org/oauth"
 
 
+def _split(value: str | None) -> list[str]:
+    return [v.strip() for v in (value or "").split(",") if v.strip()]
+
+
 class AuthSettings(BaseModel):
     """Everything the session system needs; no global or environment reads."""
 
@@ -22,6 +26,9 @@ class AuthSettings(BaseModel):
     oauth_userinfo_url: str = f"{ORCID_BASE_URL}/userinfo"
     oauth_scope: str = "openid"
     redirect_uri: str
+    # Further callback addresses registered with the provider, for a service that
+    # is reached under several names. A sign-in uses the one for its own host.
+    redirect_uris: list[str] = []
 
     access_cookie: str = "access_token"
     refresh_cookie: str = "refresh_token"
@@ -33,6 +40,13 @@ class AuthSettings(BaseModel):
     # Origins, besides the service's own, that a sign-in may return to.
     allowed_return_origins: list[str] = []
     default_return_url: str = "/"
+
+    # Native apps: the addresses a sign-in may hand a one-time code to, such as
+    # `mapboard://signed-in`. Matched exactly, since the address receives the code.
+    app_redirect_uris: list[str] = []
+    app_code_seconds: int = 60
+    # Counted from the last use, not from sign-in.
+    app_session_days: int = 90
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None, **overrides):
@@ -51,13 +65,28 @@ class AuthSettings(BaseModel):
             "redirect_uri": "REDIRECT_URI",
         }
         values = {k: env[v] for k, v in names.items() if env.get(v)}
-        origins = env.get("AUTH_RETURN_ORIGINS")
+        origins = _split(env.get("AUTH_RETURN_ORIGINS"))
         if origins:
-            values["allowed_return_origins"] = [
-                o.strip().rstrip("/") for o in origins.split(",") if o.strip()
-            ]
+            values["allowed_return_origins"] = [o.rstrip("/") for o in origins]
+        for key, name in (
+            ("redirect_uris", "AUTH_REDIRECT_URIS"),
+            ("app_redirect_uris", "AUTH_APP_REDIRECT_URIS"),
+        ):
+            if uris := _split(env.get(name)):
+                values[key] = uris
         values.update(overrides)
         return cls(**values)
+
+    def for_host(self, host: str | None) -> "AuthSettings":
+        """These settings with the approved callback address on `host`, if there is one.
+
+        The host only selects from the configured addresses, so a forged header
+        cannot send a sign-in anywhere new.
+        """
+        for uri in (self.redirect_uri, *self.redirect_uris):
+            if host and urlparse(uri).netloc.lower() == host.lower():
+                return self.model_copy(update={"redirect_uri": uri})
+        return self
 
     @property
     def origin(self) -> str:
@@ -75,7 +104,9 @@ class AuthSettings(BaseModel):
         if url.startswith("/") and not url.startswith(("//", "/\\")):
             return url
         parsed = urlparse(url)
-        origin = f"{parsed.scheme}://{parsed.netloc}"
-        if origin == self.origin or origin in self.allowed_return_origins:
+        # Browsers lower-case host names, whatever the configuration says.
+        origin = f"{parsed.scheme}://{parsed.netloc}".lower()
+        allowed = (self.origin, *self.allowed_return_origins)
+        if origin in (o.lower() for o in allowed):
             return url
         return self.default_return_url

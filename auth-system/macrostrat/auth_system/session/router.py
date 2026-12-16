@@ -1,12 +1,11 @@
-import inspect
 import secrets
 from urllib.parse import urlencode
 
 import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
-from starlette.concurrency import run_in_threadpool
 
+from .app_session import add_app_routes, app_redirect_url, check_app_request
 from .cookies import (
     clear_session_cookies,
     set_access_cookie,
@@ -14,20 +13,16 @@ from .cookies import (
     set_state_cookie,
 )
 from .dependencies import SessionReader
-from .models import OAuthIdentity, SessionData, SessionUser, UserStore
+from .models import AppSessionStore, OAuthIdentity, SessionData, SessionUser, UserStore
 from .settings import AuthSettings
 from .tokens import (
     create_access_token,
+    create_code_token,
     create_refresh_token,
     create_state_token,
     decode_token,
 )
-
-
-async def _call(fn, *args):
-    if inspect.iscoroutinefunction(fn):
-        return await fn(*args)
-    return await run_in_threadpool(fn, *args)
+from .utils import call_store
 
 
 async def fetch_identity(
@@ -67,16 +62,36 @@ def create_auth_router(
     *,
     prefix: str = "/auth",
     transport: httpx2.AsyncBaseTransport | None = None,
+    app_sessions: AppSessionStore | None = None,
 ) -> APIRouter:
-    """Login, callback, refresh, logout and `me` routes over a `UserStore`."""
+    """Login, callback, refresh, logout and `me` routes over a `UserStore`.
+
+    With `app_sessions`, native apps at `settings.app_redirect_uris` can sign in
+    too (see `app_session`).
+    """
     router = APIRouter(prefix=prefix, tags=["auth"])
     reader = SessionReader(settings)
 
+    def settings_for(request: Request) -> AuthSettings:
+        return settings.for_host(request.headers.get("host"))
+
     @router.get("/login")
-    async def login(return_url: str | None = None):
+    async def login(
+        request: Request,
+        return_url: str | None = None,
+        app_redirect: str | None = None,
+        code_challenge: str | None = None,
+    ):
+        settings = settings_for(request)
+        app = None
+        if app_redirect is not None:
+            if app_sessions is None:
+                raise HTTPException(status_code=400, detail="Apps may not sign in here")
+            app = check_app_request(settings, app_redirect, code_challenge)
+
         nonce = secrets.token_urlsafe(24)
         state = create_state_token(
-            settings, nonce, settings.safe_return_url(return_url)
+            settings, nonce, settings.safe_return_url(return_url), app
         )
         params = {
             "scope": settings.oauth_scope,
@@ -91,8 +106,19 @@ def create_auth_router(
         set_state_cookie(settings, response, nonce)
         return response
 
+    async def identify(settings: AuthSettings, code: str | None) -> SessionUser:
+        if not code:
+            # The provider sends an error instead when the person declines.
+            raise HTTPException(status_code=400, detail="Sign-in was not completed")
+        identity = await fetch_identity(settings, code, transport)
+        user: SessionUser | None = await call_store(store.resolve_user, identity)
+        if user is None:
+            raise HTTPException(status_code=403, detail="This account may not sign in")
+        return user
+
     @router.get("/callback")
-    async def callback(request: Request, code: str, state: str):
+    async def callback(request: Request, state: str, code: str | None = None):
+        settings = settings_for(request)
         claims = decode_token(settings, state)
         nonce = request.cookies.get(settings.state_cookie)
         if (
@@ -103,23 +129,34 @@ def create_auth_router(
         ):
             raise HTTPException(status_code=400, detail="Sign-in state did not match")
 
-        identity = await fetch_identity(settings, code, transport)
-        user: SessionUser | None = await _call(store.resolve_user, identity)
-        if user is None:
-            raise HTTPException(status_code=403, detail="This account may not sign in")
-
-        response = RedirectResponse(settings.safe_return_url(claims.get("return_url")))
-        set_session_cookies(
-            settings,
-            response,
-            create_access_token(settings, user),
-            create_refresh_token(settings, user),
-        )
+        app = claims.get("app")
+        if app is not None:
+            # The app holds the session, so the browser is given no cookies.
+            try:
+                user = await identify(settings, code)
+                answer = {
+                    "code": create_code_token(settings, user.sub, app["challenge"])
+                }
+            except HTTPException as err:
+                # Close the sign-in page and let the app say what happened.
+                answer = {"error": "access_denied", "error_description": err.detail}
+            response = RedirectResponse(app_redirect_url(app["redirect"], **answer))
+        else:
+            user = await identify(settings, code)
+            return_url = settings.safe_return_url(claims.get("return_url"))
+            response = RedirectResponse(return_url)
+            set_session_cookies(
+                settings,
+                response,
+                create_access_token(settings, user),
+                create_refresh_token(settings, user),
+            )
         response.delete_cookie(settings.state_cookie)
         return response
 
     @router.post("/refresh")
     async def refresh(request: Request, response: Response):
+        settings = settings_for(request)
         claims = decode_token(
             settings, request.cookies.get(settings.refresh_cookie) or ""
         )
@@ -128,7 +165,7 @@ def create_auth_router(
             response.status_code = 401
             return {"detail": "Refresh token invalid"}
         # Re-read the account so a changed role takes effect within a day.
-        user: SessionUser | None = await _call(store.get_user, claims["sub"])
+        user: SessionUser | None = await call_store(store.get_user, claims["sub"])
         if user is None:
             clear_session_cookies(settings, response)
             response.status_code = 401
@@ -137,7 +174,8 @@ def create_auth_router(
         return {"status": "refreshed"}
 
     @router.post("/logout")
-    async def logout(response: Response):
+    async def logout(request: Request, response: Response):
+        settings = settings_for(request)
         clear_session_cookies(settings, response)
         return {"status": "logged out"}
 
@@ -146,5 +184,8 @@ def create_auth_router(
         if session is None:
             raise HTTPException(status_code=401, detail="Not authenticated")
         return session
+
+    if app_sessions is not None:
+        add_app_routes(router, settings, store, app_sessions)
 
     return router
