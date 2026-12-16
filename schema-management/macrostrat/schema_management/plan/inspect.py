@@ -79,10 +79,12 @@ class SchemaInspector(PostgreSQL):
         super().__init__(conn)
 
     def load_all(self):
-        # Large unmanaged schemas can dominate the catalog; never read them.
+        # Large unmanaged schemas can dominate the catalog; never read them. Nor other
+        # sessions' temporary ones, which the stock constraints query lets through.
         query = (
             "SELECT nspname FROM pg_catalog.pg_namespace"
-            " WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'"
+            " WHERE nspname <> 'information_schema'"
+            " AND (nspname NOT LIKE 'pg\\_%' OR nspname LIKE 'pg\\_%temp\\_%')"
         )
         if self.connection_type == "sqlalchemy":
             query = text(query)
