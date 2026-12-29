@@ -8,6 +8,7 @@ from pathlib import Path
 from re import match
 
 from docker.client import DockerClient
+from docker.errors import NotFound
 from pytest import fixture
 from sqlalchemy import inspect, text
 
@@ -77,7 +78,12 @@ def postgres_11_cluster_volume():
 
     yield volume_name
 
-    client.volumes.get(volume_name).remove(force=True)
+    # The upgrade leaves a backup, and a failed one its partial new cluster
+    for suffix in ("", "_backup", "_new"):
+        try:
+            client.volumes.get(volume_name + suffix).remove(force=True)
+        except NotFound:
+            pass
 
 
 @fixture(scope="function")

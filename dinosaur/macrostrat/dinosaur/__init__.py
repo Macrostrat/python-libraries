@@ -172,7 +172,13 @@ def dump_schema(engine, image_name=None) -> str:
     else:
         client = docker.from_env()
         res = client.containers.run(
-            image_name, args, network_mode="host", remove=True, environment=env_vars
+            image_name,
+            args,
+            network_mode="host",
+            remove=True,
+            environment=env_vars,
+            # docker-py's `remove` leaves the image's anonymous data volume behind
+            tmpfs={"/var/lib/postgresql/data": ""},
         )
         return res.decode("utf-8")
 
